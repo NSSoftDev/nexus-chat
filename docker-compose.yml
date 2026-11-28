@@ -1,0 +1,55 @@
+# Two API nodes behind nginx, sharing one Redis:
+#   docker compose up --build        →  http://localhost:8080
+#   docker compose run --rm seed     →  demo workspace (maxim / nexus-demo)
+# Open two browsers: users land on different nodes and still chat in real time
+# through the Socket.io Redis adapter. Nexus Ops (admins) shows both nodes.
+x-api: &api
+  build: { context: ., dockerfile: server/Dockerfile }
+  environment: &api-env
+    REDIS_URL: redis://redis:6379
+    TOKEN_SECRET: ${TOKEN_SECRET:-change-me-to-a-long-random-string}
+    CORS_ORIGIN: http://localhost:8080
+  depends_on:
+    redis: { condition: service_healthy }
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api1:
+    <<: *api
+    environment:
+      <<: *api-env
+      NODE_ID: ws-node-01
+
+  api2:
+    <<: *api
+    environment:
+      <<: *api-env
+      NODE_ID: ws-node-02
+
+  web:
+    build: { context: ., dockerfile: client/Dockerfile }
+    depends_on: [api1, api2]
+    ports: ["8080:80"]
+
+  seed:
+    build: { context: ., dockerfile: server/Dockerfile }
+    command: ["node", "scripts/seed.js"]
+    environment:
+      REDIS_URL: redis://redis:6379
+      TOKEN_SECRET: ${TOKEN_SECRET:-change-me-to-a-long-random-string}
+    depends_on:
+      redis: { condition: service_healthy }
+    profiles: ["tools"]
+
+volumes:
+  redis-data:

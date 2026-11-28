@@ -1,0 +1,12 @@
+{
+  "name": "@nexus/shared",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Protocol, validation and seed data shared by the Nexus server and client",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": { ".": "./src/index.js" },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  }
+}
