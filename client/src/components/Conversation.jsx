@@ -95,6 +95,7 @@ export function Conversation({ room, view, state, me, chat, onBack, detailsOpen,
       const marker = el.querySelector('.unread-sep');
       if (marker) el.scrollTop = marker.offsetTop - 80;
       else el.scrollTop = el.scrollHeight;
+      stickToBottom.current = !marker;
       initialScrollDone.current = room.id;
     } else if (prevFirst.current && first !== prevFirst.current && el.scrollHeight > prevHeight.current) {
       // Older page prepended: keep the visible message in place.
@@ -102,8 +103,12 @@ export function Conversation({ room, view, state, me, chat, onBack, detailsOpen,
     } else if (count > prevCount.current) {
       const newest = pending.length ? pending[pending.length - 1] : list.items[list.items.length - 1];
       const mine = pending.length > 0 || newest?.userId === me.id;
-      if (atBottom || mine) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-      else setMissed((n) => n + (count - prevCount.current));
+      if (atBottom || mine) {
+        // Instant, not smooth: a smooth scroll is still "not at the bottom" while it
+        // animates, and a picture loading meanwhile would leave the view short.
+        stickToBottom.current = true;
+        el.scrollTop = el.scrollHeight;
+      } else setMissed((n) => n + (count - prevCount.current));
     }
     prevHeight.current = el.scrollHeight;
     prevFirst.current = first;
@@ -111,9 +116,27 @@ export function Conversation({ room, view, state, me, chat, onBack, detailsOpen,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, list.loaded, room.id]);
 
+  // Content can grow without new rows: pictures finish loading, a pending message is
+  // replaced by the stored one, the composer shrinks after a file chip is removed.
+  // While the user is at the bottom, keep them there whenever sizes change.
+  const stickToBottom = useRef(true);
+  const content = useRef(null);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const pin = () => {
+      if (stickToBottom.current) el.scrollTop = el.scrollHeight;
+    };
+    const ro = new ResizeObserver(pin);
+    ro.observe(el);
+    if (content.current) ro.observe(content.current);
+    return () => ro.disconnect();
+  }, []);
+
   function onScroll() {
     const el = scroller.current;
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    stickToBottom.current = bottom;
     setAtBottom(bottom);
     if (bottom) setMissed(0);
     if (el.scrollTop < 120 && list.hasMore && !list.loading && !search) chat.loadOlder(room.id);
@@ -196,6 +219,7 @@ export function Conversation({ room, view, state, me, chat, onBack, detailsOpen,
       </header>
 
       <div className="messages" ref={scroller} onScroll={onScroll} role="log" aria-live="polite">
+        <div className="messages-inner" ref={content}>
         {list.loading && list.items.length > 0 && <div className="loading-older">Загрузка истории…</div>}
         {!list.loaded && <div className="messages-empty">Загрузка сообщений…</div>}
         {list.loaded && !rows.length && <div className="messages-empty">{search ? 'Ничего не найдено' : 'Сообщений пока нет — напишите первым 👋'}</div>}
@@ -217,6 +241,7 @@ export function Conversation({ room, view, state, me, chat, onBack, detailsOpen,
             />
           );
         })}
+        </div>
       </div>
 
       {missed > 0 && (

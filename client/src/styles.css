@@ -196,7 +196,9 @@ mark { background: rgba(245, 184, 61, 0.35); color: inherit; border-radius: 3px;
 .conv-search { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 4px 0 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--muted); }
 .conv-search input { width: 170px; border: 0; outline: 0; background: none; color: var(--text); }
 
-.messages { flex: 1; overflow-y: auto; padding: 18px 26px 8px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: auto; }
+.messages { flex: 1; overflow-y: auto; overflow-anchor: none; padding: 18px 26px 8px; scroll-behavior: auto; }
+/* overflow-anchor: none — the component pins/keeps scroll position itself (see Conversation.jsx). */
+.messages-inner { min-height: 100%; display: flex; flex-direction: column; gap: 14px; }
 .messages-empty, .loading-older { margin: auto; color: var(--muted); font-size: 14px; }
 .loading-older { margin: 0 auto; font-size: 13px; }
 .day-sep, .unread-sep { display: flex; justify-content: center; position: relative; margin: 6px 0; }
